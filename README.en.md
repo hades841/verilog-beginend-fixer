@@ -10,7 +10,7 @@
 
 ---
 
-Press `Ctrl+Alt+K` to wrap single statements in the active file. **The extension updates the editor only after Vivado `xvlog` validates the result.**
+Press `Ctrl+Alt+K` to wrap single statements in the active file. **By default, the extension updates the editor only after Vivado `xvlog` validates the result.** You can disable validation to work without Vivado.
 
 ## Features
 
@@ -53,7 +53,7 @@ end
 ## Usage
 
 1. Install the extension and open the project root in VS Code so the extension can find packages in sibling directories.
-2. Search Settings for `verilog-helper.vivadoPath` and enter your Vivado installation directory, such as `D:\Vivado\2022.2`.
+2. Search Settings for `verilog-helper.vivadoPath` and enter your Vivado installation directory, such as `D:\Vivado\2022.2`. To skip validation, set `verilog-helper.enableVerilogValidation` to `false` instead.
 3. Open a `.v` or `.sv` file. Use the shortcut or run **Verilog: Auto add begin-end** from the editor context menu or Command Palette.
 4. Review the changes and save the file. If validation fails, the error message includes the log path.
 
@@ -63,15 +63,27 @@ end
 
 | Setting | Default | Description |
 | :--- | :--- | :--- |
+| `verilog-helper.enableVerilogValidation` | `true` | Validate with `xvlog` before applying edits. Set to `false` to skip validation. |
 | `verilog-helper.vivadoPath` | `""` | Vivado installation directory or full path to `xvlog` (`xvlog.bat` on Windows) |
 | `verilog-helper.vivadoTimeoutMs` | `120000` | Validation timeout in milliseconds, minimum `1000` |
 | `verilog-helper.vivadoIncludePaths` | `[]` | Additional include directories |
 | `verilog-helper.vivadoPackageFiles` | `[]` | Package files to use for external dependencies or duplicate package names |
 
-Start with `vivadoPath`. If your project uses shared headers or external packages, adapt these example paths in `settings.json`.
+> **Warning** Setting this option to `false` applies edits without `xvlog` validation. The changes may alter the original logic. Review the edits before saving.
+
+To disable validation, add this setting to `settings.json`. The extension skips dependency discovery and leaves any existing validation log unchanged.
 
 ```json
 {
+  "verilog-helper.enableVerilogValidation": false
+}
+```
+
+With validation enabled, start with `vivadoPath`. If your project uses shared headers or external packages, adapt these example paths in `settings.json`.
+
+```json
+{
+  "verilog-helper.enableVerilogValidation": true,
   "verilog-helper.vivadoPath": "D:\\Vivado\\2022.2",
   "verilog-helper.vivadoTimeoutMs": 120000,
   "verilog-helper.vivadoIncludePaths": ["common/include"],
@@ -83,7 +95,7 @@ Relative paths in both lists resolve from the workspace folder containing the ac
 
 ## How it works
 
-The extension builds the transformed source in memory and collects the source directory and nested include directories. For references such as `import configPackage::*;` or `configPackage::member`, it searches saved `.sv`, `.v`, `.svh`, and `.vh` files in the workspace, source directory, and include directories for matching package declarations.
+The extension builds the transformed source in memory and, when validation is enabled, collects the source directory and nested include directories. For references such as `import configPackage::*;` or `configPackage::member`, it searches saved `.sv`, `.v`, `.svh`, and `.vh` files in the workspace, source directory, and include directories for matching package declarations.
 
 `xvlog` compiles the required packages before checking the transformed file. If the executable is missing, validation times out, or compilation fails, the editor stays unchanged.
 
@@ -98,7 +110,7 @@ For missing packages, check the package compilation order, unresolved scope refe
 ## Requirements
 
 - VS Code `^1.80.0`
-- Vivado with a working `xvlog` executable
+- Vivado with a working `xvlog` executable (only when validation is enabled)
 
 ## Development
 

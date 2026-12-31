@@ -10,7 +10,7 @@
 
 ---
 
-按下 `Ctrl+Alt+K`，扩展会为当前文件中的单语句控制结构补齐代码块，再用 Vivado `xvlog` 校验转换结果。**只有校验通过后，扩展才会更新编辑器内容。**
+按下 `Ctrl+Alt+K`，扩展会为当前文件中的单语句控制结构补齐代码块。**默认通过 Vivado `xvlog` 校验后才更新编辑器。** 没有安装 Vivado 时，可在设置中关闭校验。
 
 ## 特性
 
@@ -53,7 +53,7 @@ end
 ## 使用方法
 
 1. 安装扩展，在 VS Code 中打开工程根目录，方便扩展查找同级目录中的包。
-2. 在设置中搜索 `verilog-helper.vivadoPath`，填写 Vivado 安装目录，例如 `D:\Vivado\2022.2`。
+2. 在设置中搜索 `verilog-helper.vivadoPath`，填写 Vivado 安装目录，例如 `D:\Vivado\2022.2`。如需跳过校验，只需将 `verilog-helper.enableVerilogValidation` 设为 `false`，无需填写路径。
 3. 打开 `.v` 或 `.sv` 文件，按快捷键，或从编辑器右键菜单、命令面板中执行 **Verilog: Auto add begin-end**。
 4. 检查编辑器中的改动，确认后保存。若校验失败，可从提示中找到日志路径。
 
@@ -63,15 +63,27 @@ end
 
 | 设置项 | 默认值 | 说明 |
 | :--- | :--- | :--- |
+| `verilog-helper.enableVerilogValidation` | `true` | 启用 Verilog 校验。设为 `false` 时跳过 `xvlog`，直接应用转换结果。 |
 | `verilog-helper.vivadoPath` | `""` | Vivado 安装目录或 `xvlog` 可执行文件的完整路径（Windows 下为 `xvlog.bat`） |
 | `verilog-helper.vivadoTimeoutMs` | `120000` | 校验超时时间，单位为毫秒，最小值为 `1000` |
 | `verilog-helper.vivadoIncludePaths` | `[]` | 额外的头文件搜索目录 |
 | `verilog-helper.vivadoPackageFiles` | `[]` | 指定包定义文件，遇到同名包时优先使用 |
 
-首次使用通常只需填写 `vivadoPath`。如果工程依赖公共头文件或外部包，可参考下面的 `settings.json`，将路径替换为实际位置。
+> **警告** 设为 `false` 后，扩展会跳过 `xvlog` 校验并直接应用转换结果，可能改变原有代码逻辑。请在保存前检查改动。
+
+关闭校验时，在 `settings.json` 中加入以下设置。扩展会跳过依赖查找，已有的校验日志保持不变。
 
 ```json
 {
+  "verilog-helper.enableVerilogValidation": false
+}
+```
+
+开启校验时，通常只需填写 `vivadoPath`。如果工程依赖公共头文件或外部包，可参考下面的 `settings.json`，将路径替换为实际位置。
+
+```json
+{
+  "verilog-helper.enableVerilogValidation": true,
   "verilog-helper.vivadoPath": "D:\\Vivado\\2022.2",
   "verilog-helper.vivadoTimeoutMs": 120000,
   "verilog-helper.vivadoIncludePaths": ["common/include"],
@@ -83,7 +95,7 @@ end
 
 ## 工作原理
 
-扩展先在内存中生成转换结果，再收集源文件目录和逐层引用的头文件目录。遇到 `import configPackage::*;` 或 `configPackage::member` 时，扩展会在工作区、源文件目录和头文件目录中查找已保存的 `.sv`、`.v`、`.svh` 和 `.vh` 文件，按包声明定位定义。
+扩展先在内存中生成转换结果，开启校验时，再收集源文件目录和逐层引用的头文件目录。遇到 `import configPackage::*;` 或 `configPackage::member` 时，扩展会在工作区、源文件目录和头文件目录中查找已保存的 `.sv`、`.v`、`.svh` 和 `.vh` 文件，按包声明定位定义。
 
 `xvlog` 先编译依赖包，再校验转换后的文件。找不到 `xvlog`、校验超时或编译失败时，编辑器内容保持不变。
 
@@ -98,7 +110,7 @@ end
 ## 环境要求
 
 - VS Code `^1.80.0`
-- 已安装 Vivado，并可运行 `xvlog`
+- 仅在开启校验时需要安装 Vivado，并能运行 `xvlog`
 
 ## 开发
 

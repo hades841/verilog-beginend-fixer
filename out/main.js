@@ -93,21 +93,32 @@ async function processDocument() {
     // ========= 写入文件 =========
     const finalText = outputLines.join("\n");
     const config = vscode.workspace.getConfiguration('verilog-helper', doc.uri);
-    const workspacePath = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath ?? path.dirname(fileName);
-    const vivadoResult = await (0, vivado_validator_1.validateWithVivado)(fileName, finalText, path.join(workspacePath, '.verilog-helper-logs'), config.get('vivadoPath', ''), config.get('vivadoTimeoutMs', 120000), config.get('vivadoIncludePaths', []).map(directory => path.resolve(workspacePath, directory)), {
-        searchRoots: [workspacePath],
-        packageFiles: config.get('vivadoPackageFiles', []).map(file => path.resolve(workspacePath, file))
-    });
-    if (!vivadoResult.success) {
-        vscode.window.showErrorMessage(`${vivadoResult.message} 未修改文件；日志：${vivadoResult.logPath}`);
-        return;
+    const validationEnabled = config.get('enableVerilogValidation', true) !== false;
+    let logPath;
+    if (validationEnabled) {
+        const workspacePath = vscode.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath ?? path.dirname(fileName);
+        const vivadoResult = await (0, vivado_validator_1.validateWithVivado)(fileName, finalText, path.join(workspacePath, '.verilog-helper-logs'), config.get('vivadoPath', ''), config.get('vivadoTimeoutMs', 120000), config.get('vivadoIncludePaths', []).map(directory => path.resolve(workspacePath, directory)), {
+            searchRoots: [workspacePath],
+            packageFiles: config.get('vivadoPackageFiles', []).map(file => path.resolve(workspacePath, file))
+        });
+        if (!vivadoResult.success) {
+            vscode.window.showErrorMessage(`${vivadoResult.message} 未修改文件；日志：${vivadoResult.logPath}`);
+            return;
+        }
+        logPath = vivadoResult.logPath;
     }
     const lastLine = doc.lineAt(doc.lineCount - 1);
     const fullRange = new vscode.Range(new vscode.Position(0, 0), lastLine.range.end);
     await editor.edit((editBuilder) => {
         editBuilder.replace(fullRange, finalText);
     });
-    vscode.window.showInformationMessage(`处理完成：补 ${beginEndResult.insertBeginList.length} 组 begin-end；Vivado 日志：${vivadoResult.logPath}`);
+    const summary = `处理完成：补 ${beginEndResult.insertBeginList.length} 组 begin-end`;
+    if (validationEnabled) {
+        vscode.window.showInformationMessage(`${summary}；Vivado 日志：${logPath}`);
+    }
+    else {
+        vscode.window.showWarningMessage(`${summary}。已跳过 Vivado xvlog 校验，转换结果可能改变原有代码逻辑，请在保存前检查改动。`);
+    }
 }
 function activate(context) {
     const disposable = vscode.commands.registerCommand("verilog-helper.fixBeginEnd", processDocument);
